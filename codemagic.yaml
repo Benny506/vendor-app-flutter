@@ -1,0 +1,86 @@
+# Codemagic CI for Rayvvin Merchant (iOS only, temp dev bundle ID).
+#
+# Branch strategy (see ../../IOS_BUILD_NOTES.md — lives OUTSIDE this repo on purpose):
+# - Friend owns `main` with the production bundle ID (com.rayvvin.rayvvinMerchant).
+# - All Apple work happens on branch `build/ios-codemagic-dev` with
+#   com.rayvvin.rayvvinMerchant.dev so `git pull`/rebase never fights you.
+# - Codemagic builds THIS branch. Do NOT merge this branch into main.
+#
+# First-time Codemagic UI setup (one-off, ~10 min):
+# 1. Add this repo to Codemagic, point the app at branch `build/ios-codemagic-dev`.
+# 2. Apple Developer Portal integration (Teams -> Apple Developer Portal).
+# 3. Register App ID `com.rayvvin.rayvvinMerchant.dev` in the Apple Developer portal
+#    and create the matching app record in App Store Connect.
+# 4. Upload a code-signing certificate (.p12) + App Store Connect API key in
+#    Codemagic (Teams -> Integrations -> Apple Developer Portal / App Store Connect).
+# 5. Optional env var in Codemagic UI: MEDUSA_BASE_URL (defaults below to Render).
+
+workflows:
+  ios-dev-testflight:
+    name: iOS Dev TestFlight (.dev)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: build/ios-codemagic-dev
+          include: true
+          source: true
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_ids:
+          - com.rayvvin.rayvvinMerchant.dev
+      vars:
+        BUNDLE_ID: com.rayvvin.rayvvinMerchant.dev
+        XCODE_WORKSPACE: ios/Runner.xcworkspace
+        XCODE_SCHEME: Runner
+        MEDUSA_BASE_URL: https://medusa-ecommerce-4n4n.onrender.com
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Guard against bundle ID drift from main
+        script: |
+          set -e
+          if ! grep -q 'PRODUCT_BUNDLE_IDENTIFIER = com.rayvvin.rayvvinMerchant.dev;' ios/Runner.xcodeproj/project.pbxproj; then
+            echo "ERROR: dev bundle ID missing — 'main' was probably merged over this branch."
+            echo "See IOS_BUILD_NOTES.md (repo parent dir): re-apply dev-bundle-id.patch, then rebuild."
+            exit 1
+          fi
+          test -f ios/Runner/PrivacyInfo.xcprivacy || { echo "ERROR: PrivacyInfo.xcprivacy missing."; exit 1; }
+          echo "Bundle ID + privacy manifest OK"
+      - name: Flutter pub get
+        script: |
+          flutter pub get
+      - name: CocoaPods install
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Set up keychain for code signing
+        script: |
+          keychain initialize
+      - name: Fetch signing files
+        script: |
+          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
+      - name: Set up signing certificate
+        script: |
+          keychain add-certificates
+      - name: Apply code signing to Xcode project
+        script: |
+          xcode-project use-profiles
+      - name: Build release IPA
+        script: |
+          flutter build ipa --release \
+            --export-options-plist "$HOME/export_options.plist" \
+            --build-name=1.0.0 \
+            --build-number="$BUILD_NUMBER" \
+            --dart-define=MEDUSA_BASE_URL="$MEDUSA_BASE_URL"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
