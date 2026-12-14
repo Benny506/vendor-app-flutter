@@ -7,12 +7,14 @@
 # - Codemagic builds THIS branch. Do NOT merge this branch into main.
 #
 # First-time Codemagic UI setup (one-off, ~10 min):
-# 1. Add this repo to Codemagic, point the app at branch `build/ios-codemagic-dev`.
-# 2. Apple Developer Portal integration (Teams -> Apple Developer Portal).
-# 3. Register App ID `com.rayvvin.rayvvinMerchant.dev` in the Apple Developer portal
+# 1. Add YOUR FORK to Codemagic, build branch `build/ios-codemagic-dev`.
+# 2. Apple Developer Portal integration (Teams -> Apple Developer Portal)
+#    + upload your distribution .p12, + select it in the app's settings.
+#    (Without this, Codemagic reports ios_signing as incomplete.)
+# 3. App Store Connect API key integration (Teams -> Integrations), name it EXACTLY:
+#    rayvvin-app-store-connect  (referenced by `integrations:` below)
+# 4. Register App ID `com.rayvvin.rayvvinMerchant.dev` in the Apple Developer portal
 #    and create the matching app record in App Store Connect.
-# 4. Upload a code-signing certificate (.p12) + App Store Connect API key in
-#    Codemagic (Teams -> Integrations -> Apple Developer Portal / App Store Connect).
 # 5. Optional env var in Codemagic UI: MEDUSA_BASE_URL (defaults below to Render).
 
 workflows:
@@ -20,6 +22,9 @@ workflows:
     name: iOS Dev TestFlight (.dev)
     instance_type: mac_mini_m2
     max_build_duration: 60
+    integrations:
+      # Must match the App Store Connect API key integration name in Codemagic UI.
+      app_store_connect: rayvvin-app-store-connect
     triggering:
       events:
         - push
