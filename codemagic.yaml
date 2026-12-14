@@ -11,8 +11,8 @@
 # 2. Apple Developer Portal integration (Teams -> Apple Developer Portal)
 #    + upload your distribution .p12, + select it in the app's settings.
 #    (Without this, Codemagic reports ios_signing as incomplete.)
-# 3. App Store Connect API key integration (Teams -> Integrations), name it EXACTLY:
-#    rayvvin-app-store-connect  (referenced by `integrations:` below)
+# 3. App Store Connect API key integration (Teams -> Integrations).
+#    Reuses your existing `Afriomarkets` key (referenced by `integrations:` below).
 # 4. Register App ID `com.rayvvin.rayvvinMerchant.dev` in the Apple Developer portal
 #    and create the matching app record in App Store Connect.
 # 5. Create ONE App Store provisioning profile for the .dev App ID (portal ->
@@ -28,7 +28,7 @@ workflows:
     max_build_duration: 60
     integrations:
       # Must match the App Store Connect API key integration name in Codemagic UI.
-      app_store_connect: rayvvin-app-store-connect
+      app_store_connect: Afriomarkets
     triggering:
       events:
         - push
