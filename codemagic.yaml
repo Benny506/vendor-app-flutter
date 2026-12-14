@@ -15,7 +15,11 @@
 #    rayvvin-app-store-connect  (referenced by `integrations:` below)
 # 4. Register App ID `com.rayvvin.rayvvinMerchant.dev` in the Apple Developer portal
 #    and create the matching app record in App Store Connect.
-# 5. Optional env var in Codemagic UI: MEDUSA_BASE_URL (defaults below to Render).
+# 5. Create ONE App Store provisioning profile for the .dev App ID (portal ->
+#    Profiles -> + -> App Store, pick the .dev App ID + your distribution cert),
+#    download it and upload it under Codemagic Code signing identities.
+#    Profiles are per-bundle-ID (one per app); the distribution cert is shared.
+# 6. Optional env var in Codemagic UI: MEDUSA_BASE_URL (defaults below to Render).
 
 workflows:
   ios-dev-testflight:
@@ -35,8 +39,7 @@ workflows:
     environment:
       ios_signing:
         distribution_type: app_store
-        bundle_ids:
-          - com.rayvvin.rayvvinMerchant.dev
+        bundle_identifier: com.rayvvin.rayvvinMerchant.dev
       vars:
         BUNDLE_ID: com.rayvvin.rayvvinMerchant.dev
         XCODE_WORKSPACE: ios/Runner.xcworkspace
@@ -66,9 +69,6 @@ workflows:
       - name: Set up keychain for code signing
         script: |
           keychain initialize
-      - name: Fetch signing files
-        script: |
-          app-store-connect fetch-signing-files "$BUNDLE_ID" --type IOS_APP_STORE --create
       - name: Set up signing certificate
         script: |
           keychain add-certificates
